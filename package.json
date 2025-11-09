@@ -1,0 +1,19 @@
+{
+  "name": "eterna-order-engine",
+  "version": "1.0.0",
+  "description": "Minimal Order Execution Engine (REST + WebSocket) for Eterna Labs backend task",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "reset": "rm -f data.db && node src/init.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "sqlite3": "^5.1.7",
+    "uuid": "^9.0.1",
+    "ws": "^8.18.0"
+  }
+}

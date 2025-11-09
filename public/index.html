@@ -1,0 +1,97 @@
+
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Order Engine Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      body { font-family: system-ui, Arial, sans-serif; margin: 24px; }
+      .row { display: flex; gap: 24px; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border: 1px solid #ddd; padding: 8px; }
+      th { background: #f3f3f3; }
+      .card { padding: 16px; border: 1px solid #ddd; border-radius: 12px; margin-bottom: 24px;}
+      input, select, button { padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Minimal Order Execution Engine</h1>
+    <div class="card">
+      <h3>Place Order</h3>
+      <div class="row">
+        <select id="side">
+          <option>BUY</option>
+          <option>SELL</option>
+        </select>
+        <select id="type">
+          <option>LIMIT</option>
+          <option>MARKET</option>
+        </select>
+        <input id="price" type="number" step="0.01" placeholder="price (for LIMIT)">
+        <input id="qty" type="number" step="0.0001" placeholder="quantity">
+        <button onclick="place()">Submit</button>
+      </div>
+      <p id="msg"></p>
+    </div>
+
+    <div class="row">
+      <div class="card" style="flex:1">
+        <h3>Orderbook</h3>
+        <div class="row">
+          <div style="flex:1">
+            <h4>Bids</h4>
+            <table id="bids"></table>
+          </div>
+          <div style="flex:1">
+            <h4>Asks</h4>
+            <table id="asks"></table>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Recent Trades</h3>
+        <table id="trades"></table>
+      </div>
+    </div>
+
+    <script>
+      const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+      ws.onmessage = (e)=>{
+        const msg = JSON.parse(e.data);
+        if (msg.event === "trade") loadTrades();
+        if (["trade","order","cancel"].includes(msg.event)) loadBook();
+      };
+
+      async function place(){
+        const side = document.getElementById('side').value;
+        const type = document.getElementById('type').value;
+        const price = parseFloat(document.getElementById('price').value);
+        const quantity = parseFloat(document.getElementById('qty').value);
+        const body = { side, type, quantity };
+        if (type === "LIMIT") body.price = price;
+        const res = await fetch('/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        const json = await res.json();
+        document.getElementById('msg').textContent = JSON.stringify(json);
+        loadBook(); loadTrades();
+      }
+
+      async function loadBook(){
+        const res = await fetch('/orderbook');
+        const {bids, asks} = await res.json();
+        const bt = document.getElementById('bids');
+        const at = document.getElementById('asks');
+        bt.innerHTML = "<tr><th>Price</th><th>Qty</th></tr>" + bids.map(b=>`<tr><td>${b.price?.toFixed(2)}</td><td>${(+b.qty).toFixed(4)}</td></tr>`).join("");
+        at.innerHTML = "<tr><th>Price</th><th>Qty</th></tr>" + asks.map(a=>`<tr><td>${a.price?.toFixed(2)}</td><td>${(+a.qty).toFixed(4)}</td></tr>`).join("");
+      }
+      async function loadTrades(){
+        const res = await fetch('/trades');
+        const rows = await res.json();
+        const t = document.getElementById('trades');
+        t.innerHTML = "<tr><th>Price</th><th>Qty</th><th>Time</th></tr>" + rows.map(r=>`<tr><td>${(+r.price).toFixed(2)}</td><td>${(+r.quantity).toFixed(4)}</td><td>${new Date(r.ts).toLocaleTimeString()}</td></tr>`).join("");
+      }
+
+      loadBook(); loadTrades();
+    </script>
+  </body>
+</html>
